@@ -105,7 +105,7 @@ async function renderSocial(){
  const content=cover?state.headline.toUpperCase():state.excerpt;
  let size=cover?76:48,lines=[];const maxH=h-y-160;
  for(;size>=20;size-=2){c.font=(cover?'bold ':'')+size+'px '+(cover?'Arial':'Georgia');lines=[];let line='';for(const word of content.split(/\s+/)){const t=line?line+' '+word:word;if(c.measureText(t).width>940&&line){lines.push(line);line=word}else line=t}if(line)lines.push(line);if(lines.length*size*1.22<=maxH&&lines.every(t=>c.measureText(t).width<=940))break}
- c.textAlign=cover?'center':'left';c.fillStyle='#f5f1e9';let yy=y+size+28;for(const line of lines){if(yy>h-110)break;c.fillText(line,cover?w/2:70,940);yy+=size*1.22}
+ c.textAlign=cover?'center':'left';c.fillStyle='#f5f1e9';let yy=y+size+28+Math.max(0,(maxH-lines.length*size*1.22)/2);for(const line of lines){if(yy>h-110)break;c.fillText(line,cover?w/2:70,yy,940);yy+=size*1.22}
  c.textAlign='center';c.fillStyle='#e28b60';c.font='bold 30px Arial';c.fillText(cover?String(p.category||'Culture').toUpperCase():'READ THE FULL STORY →',w/2,h-68);c.fillStyle='#c7c1bb';c.font='24px Arial';c.fillText('spoolandember.com',w/2,h-30);
  }
  const src=state.images[slide]||state.images[0];
