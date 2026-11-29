@@ -17,8 +17,9 @@ function splitDraft(body){const content=String(body||'').replace(/^\s*HEADLINE:[
 function pending(d){return d.status==='in_review'||d.status==='draft'}
 function metric(value,label){const n=el('div',null,'metric');n.append(el('strong',value),el('span',label));return n}
 async function load(){const [d,v]=await Promise.all([query('article_drafts',{select:'id,story_id,revision,headline,excerpt,status,created_at',order:'created_at.desc',limit:'100'}),query('source_videos',{select:'video_id,caption,creator_name,creator_handle,source_url,views,likes,last_seen_at',order:'last_seen_at.desc',limit:'100'})]);drafts=d;videos=v;clear('metrics');$('metrics').append(metric(drafts.filter(pending).length,'Awaiting review'),metric(drafts.filter(x=>x.status==='approved').length,'Approved'),metric(videos.length,'Recent trend leads'));$('asof').textContent='Latest 100 drafts and trends · refreshed '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});render()}
-function render(){clear('items');$('notice').textContent='';const names={review:'Awaiting review',trends:'Trend monitor',approved:'Approved articles',published:'Published articles',rejected:'Rejected articles',analytics:'Readership analytics'};$('sectionTitle').textContent=names[activeTab];for(const b of document.querySelectorAll('[data-tab]'))b.classList.toggle('active',b.dataset.tab===activeTab);
+function render(){clear('items');$('notice').textContent='';const names={review:'Awaiting review',trends:'Trend monitor',approved:'Approved articles',published:'Published articles',rejected:'Rejected articles',analytics:'Readership analytics',social:'Social Studio'};$('sectionTitle').textContent=names[activeTab];for(const b of document.querySelectorAll('[data-tab]'))b.classList.toggle('active',b.dataset.tab===activeTab);
 if(activeTab==='analytics'){renderAnalytics();return}
+if(activeTab==='social'){renderSocial();return}
 if(activeTab==='trends'){for(const v of videos){const card=el('div',null,'card');card.append(el('div','TIKTOK TREND','badge'),el('h3',v.creator_name||v.creator_handle||'Trend lead'),el('p',v.caption||'No caption available'),el('p',(v.views==null?'Unknown':Number(v.views).toLocaleString())+' source views'));const a=link(v.source_url,'Open original video ↗');if(a)card.append(a);$('items').append(card)}}
 else{const list=drafts.filter(x=>activeTab==='review'?pending(x):x.status===activeTab);for(const d of list){const card=el('button',null,'card');card.type='button';card.append(el('span',d.status.replace('_',' '),'badge'),el('h3',d.headline),el('p',d.excerpt),el('time',date(d.created_at)));card.addEventListener('click',()=>openDraft(d.id));$('items').append(card)}}
 if(!$('items').children.length)$('items').append(el('p','Nothing in this section yet.','card'))}
@@ -63,6 +64,55 @@ async function renderAnalytics(){
  section('Devices',d.devices?.rows,r=>el('p',r.dimensionValues[0].value+' · '+num(r.metricValues[0].value)+' visitors'));
  output.append(el('p','Retrieved '+new Date(d.updatedAt).toLocaleString()));
  }catch(e){if(output.isConnected&&session===token)output.replaceChildren(el('p','Analytics unavailable: '+e.message));}
+}
+
+
+let socialRequest=0;
+async function renderSocial(){
+ const id=++socialRequest, session=token, root=$('items'), panel=el('div',null,'card');
+ panel.append(el('h3','Social Studio'),el('p','Create editable social drafts from published articles. Nothing is posted automatically.'));
+ root.append(panel);
+ try{
+ const posts=await query('published_articles',{select:'slug,headline,excerpt,category,body',order:'published_at.desc',limit:'100'});
+ if(id!==socialRequest||session!==token||activeTab!=='social'||!panel.isConnected)return;
+ if(!posts.length){panel.append(el('p','Publish an article to get started.'));return}
+ const picker=el('select');picker.setAttribute('aria-label','Published article');
+ posts.forEach((p,i)=>{const o=el('option',p.headline);o.value=i;picker.append(o)});
+ const platform=el('select');platform.setAttribute('aria-label','Social platform');
+ for(const n of ['Instagram','Pinterest','TikTok']){const o=el('option',n);o.value=n;platform.append(o)}
+ const output=el('div');const generate=el('button','Generate draft','primary');generate.type='button';
+ panel.append(el('label','Published article'),picker,el('label','Platform'),platform,generate,output);
+ function build(){
+ const p=posts[Number(picker.value)], kind=platform.value;
+ const url='https://spoolandember.com/#story/'+encodeURIComponent(p.slug);
+ const tags='#SpoolAndEmber #InternetCulture #'+String(p.category||'Culture').replace(/[^a-z0-9]/gi,'');
+ const caption=kind==='Pinterest'?p.headline+'\n'+p.excerpt+'\nRead the full story: '+url: p.excerpt+'\n\nRead the full story at Spool & Ember.\n'+url+'\n\n'+tags;
+ output.replaceChildren();
+ const slides=kind==='Instagram'?[p.headline,p.excerpt,'Read the full story at Spool & Ember']:kind==='Pinterest'?[p.headline]:[p.headline,p.excerpt,'Read the full story at Spool & Ember'];
+ const fields=[];
+ slides.forEach((s,i)=>{
+ const label=el('label',kind==='TikTok'?'Scene '+(i+1):'Graphic '+(i+1));
+ const input=el('textarea');input.rows=3;input.value=s;label.append(input);output.append(label);fields.push(input);
+ const canvas=el('canvas');canvas.width=1080;canvas.height=kind==='Pinterest'?1620:kind==='TikTok'?1920:1350;canvas.style.cssText='width:100%;max-width:360px;height:auto;display:block;margin:12px auto';
+ function draw(){
+ const c=canvas.getContext('2d'), w=canvas.width,h=canvas.height;
+ c.fillStyle='#151416';c.fillRect(0,0,w,h);c.fillStyle='#ff6048';c.fillRect(80,100,90,8);
+ c.font='bold 38px Arial';c.fillStyle='#f7f4f0';c.fillText('SPOOL & EMBER',80,190);
+ c.font='30px Arial';c.fillStyle='#ff6048';c.fillText(String(p.category||'CULTURE').toUpperCase(),80,270);
+ const words=input.value.trim().split(/\s+/);let lines=[],size=76;
+ for(;size>=24;size-=4){c.font='bold '+size+'px Georgia';lines=[];let line='';for(const word of words){const test=line?line+' '+word:word;if(c.measureText(test).width>920&&line){lines.push(line);line=word}else line=test}if(line)lines.push(line);if(lines.length*size*1.24<h-500&&lines.every(x=>c.measureText(x).width<=920))break}
+ c.fillStyle='#f7f4f0';let y=350;for(const line of lines){if(y>h-130)break;c.fillText(line,80,y,920);y+=size*1.24}
+ c.font='30px Arial';c.fillStyle='#aaa4a2';c.fillText('SPOOLANDEMBER.COM',80,h-85);
+ }
+ input.addEventListener('input',draw);draw();output.append(canvas);
+ const save=el('button','Download PNG','quiet');save.type='button';save.onclick=()=>canvas.toBlob(blob=>{if(!blob)return;const a=el('a');a.href=URL.createObjectURL(blob);a.download=p.slug+'-'+kind.toLowerCase()+'-'+(i+1)+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)},'image/png');output.append(save);
+ });
+ const label=el('label','Editable caption');const area=el('textarea');area.rows=7;area.value=caption;label.append(area);output.append(label);
+ const copy=el('button','Copy caption','quiet');copy.type='button';copy.onclick=async()=>{try{await navigator.clipboard.writeText(area.value);copy.textContent='Copied'}catch{area.focus();area.select();copy.textContent='Select and copy manually'}};output.append(copy);
+ output.append(el('p',kind==='TikTok'?'Storyboard frames only; video rendering and direct posting are not connected.':'Review the text and graphics before downloading. Direct posting is not connected.'));
+ }
+ generate.onclick=build;picker.onchange=()=>output.replaceChildren();platform.onchange=()=>output.replaceChildren();build();
+ }catch(e){if(panel.isConnected)panel.append(el('p',e.message))}
 }
 
 show('login');
