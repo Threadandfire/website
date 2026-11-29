@@ -1,0 +1,46 @@
+import json, html, pathlib, re, urllib.request, urllib.parse, shutil
+root=pathlib.Path("_site")
+base="https://spoolandember.com"
+db="https://zukrfvefqtfuwsoygysx.supabase.co"
+key="sb_publishable_le9NDP8ZVLCJF42DAWwK0g_wr62CrfB"
+esc=lambda x:html.escape(str(x or ""),quote=True)
+posts=[]
+for offset in range(0,100000,100):
+    q=urllib.parse.urlencode(dict(select="slug,headline,excerpt,body,category,sources,published_at",order="published_at.desc,slug.asc",limit=100,offset=offset))
+    req=urllib.request.Request(db+"/rest/v1/published_articles?"+q,headers={"apikey":key,"Accept":"application/json"})
+    with urllib.request.urlopen(req,timeout=30) as response: batch=json.load(response)
+    if not isinstance(batch,list): raise ValueError("Invalid public feed")
+    posts.extend(batch)
+    if len(batch)<100: break
+else: raise ValueError("Pagination limit reached")
+if root.exists(): shutil.rmtree(root)
+root.mkdir()
+for name in ["index.html","robots.txt","CNAME","admin"]:
+    p=pathlib.Path(name)
+    if p.is_dir(): shutil.copytree(p,root/name)
+    elif p.exists(): shutil.copy2(p,root/name)
+home=pathlib.Path("index.html").read_text()
+style=re.search(r"<style>(.*?)</style>",home,re.S).group(1)
+urls=[base+"/"]
+for p in posts:
+    slug=p["slug"]
+    if not re.fullmatch(r"[a-z0-9-]+",slug): raise ValueError("Invalid slug")
+    url=base+"/articles/"+slug+"/"
+    urls.append(url)
+    title=esc(p["headline"]); excerpt=esc(p["excerpt"])
+    body="".join("<p>"+esc(t).replace("\n","<br>")+"</p>" for t in re.split(r"\n\s*\n",p["body"] or "") if t.strip())
+    sources=[]
+    for s in p.get("sources") or []:
+        u=s.get("url","")
+        if urllib.parse.urlsplit(u).scheme=="https": sources.append('<li><a rel="noopener noreferrer" href="'+esc(u)+'">'+esc(s.get("title") or "Source")+'</a></li>')
+    sourcehtml="<h2>Sources</h2><ul>"+"".join(sources)+"</ul>" if sources else ""
+    schema=json.dumps({"@context":"https://schema.org","@type":"Article","headline":p["headline"],"description":p["excerpt"],"datePublished":p["published_at"],"mainEntityOfPage":url,"publisher":{"@type":"Organization","name":"Spool & Ember"}},ensure_ascii=False).replace("<","\\u003c")
+    analytics=json.dumps({"article_slug":slug,"article_title":p["headline"],"article_category":p["category"]}).replace("<","\\u003c")
+    page=f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title} | Spool &amp; Ember</title><meta name="description" content="{excerpt}"><link rel="canonical" href="{url}"><meta property="og:type" content="article"><meta property="og:title" content="{title}"><meta property="og:description" content="{excerpt}"><meta property="og:url" content="{url}"><script type="application/ld+json">{schema}</script><style>{style}</style><script async src="https://www.googletagmanager.com/gtag/js?id=G-G3P2VDPKQ6"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){{dataLayer.push(arguments)}}gtag('js',new Date());gtag('config','G-G3P2VDPKQ6');gtag('event','article_view',{analytics});</script></head><body><header class="mast"><div class="wrap"><a href="/" class="logo">SPOOL <em>&amp;</em> EMBER</a></div></header><main><article class="article"><a class="back" href="/">← Back to the magazine</a><div class="eyebrow">{esc(p['category'])} / Editorial</div><h1>{title}</h1><p class="lead">{excerpt}</p><div class="meta">Spool &amp; Ember · {esc(str(p['published_at'])[:10])}</div><div class="article-body">{body}{sourcehtml}</div></article></main><footer class="footer"><div class="wrap">SPOOL &amp; EMBER</div></footer></body></html>"""
+    dest=root/"articles"/slug
+    dest.mkdir(parents=True,exist_ok=True)
+    (dest/"index.html").write_text(page,encoding="utf-8")
+(root/"sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join("<url><loc>"+esc(u)+"</loc></url>" for u in urls)+"</urlset>\n")
+(root/".nojekyll").touch()
+# Preserve dynamic navigation for freshly published stories until the next build.
+print(f"Generated {len(posts)} article pages")
