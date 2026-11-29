@@ -44,3 +44,11 @@ for p in posts:
 (root/".nojekyll").touch()
 # Preserve dynamic navigation for freshly published stories until the next build.
 print(f"Generated {len(posts)} article pages")
+
+# Link generated pages from the homepage while retaining instant access to new stories.
+slugs=json.dumps([p["slug"] for p in posts])
+home=home.replace("function card(p)", "const staticSlugs=new Set("+slugs+");function storyHref(p){return staticSlugs.has(p.slug)?'/articles/'+p.slug+'/':'#story/'+p.slug}function card(p)")
+home=home.replace("'#story/'+esc(p.slug)", "storyHref(p)") if False else home
+home=home.replace('href="#story/\'+esc(p.slug)+\'"', 'href="\'+esc(storyHref(p))+\'"')
+home=home.replace('href="#story/\'+esc(hero.slug)+\'"', 'href="\'+esc(storyHref(hero))+\'"')
+(root/"index.html").write_text(home,encoding="utf-8")
