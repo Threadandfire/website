@@ -18,6 +18,15 @@ def inline_links(text):
         offset=m.end()
     parts.append(esc(text[offset:]))
     return "".join(parts)
+def display_category(p):
+    c=p.get("category")
+    t=str(p.get("headline") or "")+" "+str(p.get("excerpt") or "")
+    if c=="Food": return "Food & Drink"
+    if c!="Culture": return c or "Internet Culture"
+    if re.search(r"\bDakota Johnson\b",t,re.I): return "Celebrity & Entertainment"
+    if re.search(r"\bMessi\b",t,re.I): return "Sports"
+    if re.search(r"\b(?:Glopsicle|metalworking|welding|alphabet of mugs|Callahan)\b",t,re.I): return "Arts & Creativity"
+    return "Internet Culture"
 posts=[]
 for offset in range(0,100000,100):
     q=urllib.parse.urlencode(dict(select="slug,headline,excerpt,body,category,sources,published_at",order="published_at.desc,slug.asc",limit=100,offset=offset))
@@ -37,6 +46,7 @@ home=pathlib.Path("index.html").read_text()
 style=re.search(r"<style>(.*?)</style>",home,re.S).group(1)
 urls=[base+"/"]
 for p in posts:
+    p={**p,"category":display_category(p)}
     slug=p["slug"]
     if not re.fullmatch(r"[a-z0-9-]+",slug): raise ValueError("Invalid slug")
     url=base+"/articles/"+slug+"/"
