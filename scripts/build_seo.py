@@ -4,6 +4,20 @@ base="https://spoolandember.com"
 db="https://zukrfvefqtfuwsoygysx.supabase.co"
 key="sb_publishable_le9NDP8ZVLCJF42DAWwK0g_wr62CrfB"
 esc=lambda x:html.escape(str(x or ""),quote=True)
+def inline_links(text):
+    parts=[]
+    offset=0
+    for m in re.finditer(r"\[([^\]\n]+)\]\s*\((https://[^\s)]+)\)",text):
+        parts.append(esc(text[offset:m.start()]))
+        try:
+            u=urllib.parse.urlsplit(m.group(2))
+            valid=u.scheme=="https" and bool(u.hostname) and not u.username and not u.password
+        except ValueError:
+            valid=False
+        parts.append('<a href="'+esc(m.group(2))+'" target="_blank" rel="noopener noreferrer">'+esc(m.group(1))+'</a>' if valid else esc(m.group(0)))
+        offset=m.end()
+    parts.append(esc(text[offset:]))
+    return "".join(parts)
 posts=[]
 for offset in range(0,100000,100):
     q=urllib.parse.urlencode(dict(select="slug,headline,excerpt,body,category,sources,published_at",order="published_at.desc,slug.asc",limit=100,offset=offset))
@@ -28,7 +42,7 @@ for p in posts:
     url=base+"/articles/"+slug+"/"
     urls.append(url)
     title=esc(p["headline"]); excerpt=esc(p["excerpt"])
-    body="".join("<p>"+esc(t).replace("\n","<br>")+"</p>" for t in re.split(r"\n\s*\n",p["body"] or "") if t.strip())
+    body="".join("<p>"+inline_links(t).replace("\n","<br>")+"</p>" for t in re.split(r"\n\s*\n",p["body"] or "") if t.strip())
     sources=[]
     for s in p.get("sources") or []:
         u=s.get("url","")
