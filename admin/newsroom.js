@@ -98,6 +98,8 @@ async function renderSocial(){
  function draw(target=canvas,index=slide,done=()=>{}){
  const version=target===canvas?++revision:0,c=target.getContext('2d'),w=target.width,h=target.height,cover=index===0,photoH=Math.round(h*(cover?.58:.34));
  c.fillStyle='#111112';c.fillRect(0,0,w,h);
+ if(!cover){c.textAlign='left';c.fillStyle='#f5f1e9';c.font='bold 36px Georgia';c.fillText('SPOOL & EMBER',76,100);c.fillStyle='#e28b60';c.font='bold 27px Arial';c.fillText('THE STORY BEHIND THE SCROLL',76,166);c.font='220px Georgia';c.fillText('“',62,365);let size=68,lines=[];const top=365,bottom=h-210;for(;size>=24;size-=2){c.font=size+'px Georgia';lines=[];let line='';for(const word of state.excerpt.split(/\s+/)){const t=line?line+' '+word:word;if(c.measureText(t).width>928&&line){lines.push(line);line=word}else line=t}if(line)lines.push(line);if(lines.length*size*1.25<=bottom-top&&lines.every(t=>c.measureText(t).width<=928))break}c.fillStyle='#f5f1e9';let yy=top+size;for(const line of lines){c.fillText(line,76,yy,928);yy+=size*1.25}c.strokeStyle='#b77946';c.lineWidth=3;c.beginPath();c.moveTo(76,h-160);c.lineTo(w-76,h-160);c.stroke();c.fillStyle='#c7c1bb';c.font='28px Arial';c.fillText('spoolandember.com',76,h-95);done();return;}
+
  function finish(){
  if(target===canvas&&version!==revision)return;
  const y=photoH+44;c.fillStyle='#f5f1e9';c.font='bold 34px Georgia';c.textAlign='center';c.fillText('SPOOL & EMBER',w/2,y);
