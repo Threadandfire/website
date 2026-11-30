@@ -89,27 +89,27 @@ async function renderSocial(){
  let state={...defaults};try{const saved=JSON.parse(localStorage.getItem(key)||'null');if(saved)state={...defaults,...saved}}catch{}
  output.replaceChildren();
  const status=el('p'), controls=el('div'), canvas=el('canvas'), edit=el('textarea'), upload=el('input'), caption=el('textarea');
- let slide=0, revision=0;const count=kind==='Pinterest'?1:2;
+ let slide=0, revision=0, shareFiles=[];const count=kind==='Pinterest'?1:2;
  canvas.width=1080;canvas.height=kind==='Pinterest'?1620:kind==='TikTok'?1920:1350;canvas.style.cssText='width:100%;max-width:420px;height:auto;display:block;margin:12px auto';
  upload.type='file';upload.accept='image/jpeg,image/png,image/webp';edit.rows=4;caption.rows=6;caption.value=state.caption;
  function persist(){try{localStorage.setItem(key,JSON.stringify(state));status.textContent=state.approved?'Approved locally · not posted':'Awaiting review · saved on this device'}catch{status.textContent='Device storage full or unavailable. Changes are not saved.'}}
- function changed(){state.approved=false;persist()}
+ function changed(){state.approved=false;shareFiles=[];shareButton.disabled=true;persist()}
  function button(label,fn,cls='quiet'){const b=el('button',label,cls);b.type='button';b.onclick=fn;return b}
- function draw(){
- const version=++revision,c=canvas.getContext('2d'),w=canvas.width,h=canvas.height,cover=slide===0,photoH=Math.round(h*(cover?.58:.31));
+ function draw(target=canvas,index=slide,done=()=>{}){
+ const version=target===canvas?++revision:0,c=target.getContext('2d'),w=target.width,h=target.height,cover=index===0,photoH=Math.round(h*(cover?.58:.31));
  c.fillStyle='#111112';c.fillRect(0,0,w,h);
  function finish(){
- if(version!==revision)return;
+ if(target===canvas&&version!==revision)return;
  const y=photoH+44;c.fillStyle='#f5f1e9';c.font='bold 34px Georgia';c.textAlign='center';c.fillText('SPOOL & EMBER',w/2,y);
  c.strokeStyle='#b77946';c.lineWidth=3;for(const [a,b] of [[65,340],[740,1015]]){c.beginPath();c.moveTo(a,y-12);c.lineTo(b,y-12);c.stroke()}
  const content=cover?state.headline.toUpperCase():state.excerpt;
  let size=cover?76:48,lines=[];const maxH=h-y-160;
  for(;size>=20;size-=2){c.font=(cover?'bold ':'')+size+'px '+(cover?'Arial':'Georgia');lines=[];let line='';for(const word of content.split(/\s+/)){const t=line?line+' '+word:word;if(c.measureText(t).width>940&&line){lines.push(line);line=word}else line=t}if(line)lines.push(line);if(lines.length*size*1.22<=maxH&&lines.every(t=>c.measureText(t).width<=940))break}
  c.textAlign=cover?'center':'left';c.fillStyle='#f5f1e9';let yy=y+size+28+Math.max(0,(maxH-lines.length*size*1.22)/2);for(const line of lines){if(yy>h-110)break;c.fillText(line,cover?w/2:70,yy,940);yy+=size*1.22}
- c.textAlign='center';c.fillStyle='#e28b60';c.font='bold 30px Arial';c.fillText(cover?String(p.category||'Culture').toUpperCase():'READ THE FULL STORY →',w/2,h-68);c.fillStyle='#c7c1bb';c.font='24px Arial';c.fillText('spoolandember.com',w/2,h-30);
+ c.textAlign='center';c.fillStyle='#e28b60';c.font='bold 30px Arial';c.fillText(cover?String(p.category||'Culture').toUpperCase():'READ THE FULL STORY →',w/2,h-68);c.fillStyle='#c7c1bb';c.font='24px Arial';c.fillText('spoolandember.com',w/2,h-30);done();
  }
- const src=state.images[slide]||state.images[0];
- if(src){const im=new Image();im.onload=()=>{if(version!==revision)return;const scale=Math.max(w/im.width,photoH/im.height);c.save();c.beginPath();c.rect(0,0,w,photoH);c.clip();c.drawImage(im,(w-im.width*scale)/2,(photoH-im.height*scale)/2,im.width*scale,im.height*scale);c.restore();finish()};im.onerror=finish;im.src=src}
+ const src=state.images[index]||state.images[0];
+ if(src){const im=new Image();im.onload=()=>{if(target===canvas&&version!==revision)return;const scale=Math.max(w/im.width,photoH/im.height);c.save();c.beginPath();c.rect(0,0,w,photoH);c.clip();c.drawImage(im,(w-im.width*scale)/2,(photoH-im.height*scale)/2,im.width*scale,im.height*scale);c.restore();finish()};im.onerror=()=>{if(target===canvas)finish();else done(new Error('Image failed to load'))};im.src=src}
  else{c.fillStyle='#282526';c.fillRect(0,0,w,photoH);c.fillStyle='#b9b0aa';c.font='36px Arial';c.textAlign='center';c.fillText('ADD EDITORIAL IMAGE',w/2,photoH/2);finish()}
  }
  function select(i){slide=i;edit.value=i===0?state.headline:state.excerpt;upload.value='';draw()}
@@ -118,9 +118,12 @@ async function renderSocial(){
  caption.oninput=()=>{state.caption=caption.value;changed()};
  upload.onchange=()=>{const file=upload.files[0];if(!file)return;const target=slide;const reader=new FileReader();reader.onload=()=>{const im=new Image();im.onload=()=>{const c=el('canvas'),scale=Math.min(1,1200/Math.max(im.width,im.height));c.width=Math.round(im.width*scale);c.height=Math.round(im.height*scale);c.getContext('2d').drawImage(im,0,0,c.width,c.height);state.images[target]=c.toDataURL('image/jpeg',.76);changed();draw()};im.src=reader.result};reader.readAsDataURL(file)};
  output.append(status,controls,canvas,el('label','Slide text'),edit,el('label','Upload rights-cleared editorial image'),upload,button('Remove image',()=>{state.images[slide]='';changed();draw()}),button('Restore article text',()=>{const field=slide===0?'headline':'excerpt';state[field]=defaults[field];changed();select(slide)}),button('Download current slide',()=>{if(!state.images[slide]&&!state.images[0]){alert('Add an editorial image first.');return}canvas.toBlob(blob=>{if(!blob)return;const a=el('a');a.href=URL.createObjectURL(blob);a.download=p.slug+'-'+kind+'-'+(slide+1)+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)},'image/png')}),el('label','Caption'),caption,button('Copy caption',async()=>{try{await navigator.clipboard.writeText(caption.value)}catch{caption.focus();caption.select()}}));
+ const shareButton=button('Share to '+kind,async()=>{try{if(!state.approved||!shareFiles.length)return;if(!navigator.canShare?.({files:shareFiles}))throw Error('File sharing unavailable. Use Download current slide instead.');await navigator.share({files:shareFiles});status.textContent='Share sheet completed · confirm publication in '+kind}catch(e){if(e.name!=='AbortError')alert(e.message)}},'primary');shareButton.disabled=true;
+ async function prepareShare(){shareButton.disabled=true;shareFiles=[];const snapshot=JSON.stringify(state);try{const files=await Promise.all(Array.from({length:count},(_,i)=>new Promise((resolve,reject)=>{const target=el('canvas');target.width=canvas.width;target.height=canvas.height;draw(target,i,err=>{if(err){reject(err);return}target.toBlob(b=>b?resolve(new File([b],p.slug+'-'+(i+1)+'.png',{type:'image/png'})):reject(Error('Image export failed')),'image/png')})})));if(snapshot!==JSON.stringify(state)||!state.approved)return;shareFiles=files;shareButton.disabled=false;status.textContent='Approved · slides ready to share'}catch(e){status.textContent=e.message}}
+ output.append(shareButton,el('p','Choose '+kind+' in the iPhone share sheet if available. Copy caption separately. Sharing does not confirm publication.'));
  const a=link(url,'Open article ↗');if(a)output.append(a);
- output.append(button('Copy article link',async()=>{try{await navigator.clipboard.writeText(url)}catch{prompt('Copy article URL',url)}}),button('Approve draft',()=>{if(!state.images[0]||!state.headline.trim()||(count===2&&!state.excerpt.trim())){alert('Add a cover image and complete the slide text first.');return}state.approved=true;persist()},'primary'),el('p','Drafts are saved on this device only. Direct posting, scheduling and cross-device sync are not connected.'));
- persist();select(0);
+ output.append(button('Copy article link',async()=>{try{await navigator.clipboard.writeText(url)}catch{prompt('Copy article URL',url)}}),button('Approve draft',()=>{if(!state.images[0]||!state.headline.trim()||(count===2&&!state.excerpt.trim())){alert('Add a cover image and complete the slide text first.');return}state.approved=true;persist();prepareShare()},'primary'),el('p','Drafts are saved on this device only. Direct posting, scheduling and cross-device sync are not connected.'));
+ persist();select(0);if(state.approved&&state.images[0])prepareShare();
  }
  picker.onchange=build;platform.onchange=build;build();
  }catch(e){if(panel.isConnected)panel.append(el('p',e.message))}
