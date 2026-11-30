@@ -3,8 +3,8 @@ name: Collect US TikTok trends and draft newsroom articles
 on:
   workflow_dispatch:
   schedule:
-    - cron: '0 13 * * *'
-    - cron: '0 20 * * *'
+    - cron: '17 12 * * *'
+    - cron: '17 19 * * *'
 
 permissions:
   contents: read
