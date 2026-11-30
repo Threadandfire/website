@@ -42,7 +42,7 @@ for p in posts:
     url=base+"/articles/"+slug+"/"
     urls.append(url)
     title=esc(p["headline"]); excerpt=esc(p["excerpt"])
-    body="".join("<p>"+inline_links(t).replace("\n","<br>")+"</p>" for t in re.split(r"\n\s*\n",p["body"] or "") if t.strip())
+    body="".join("<p>"+inline_links(t).replace("\n","<br>")+"</p>" for t in re.split(r"\n\s*\n",re.sub(r"\]\s*\(\s*(https://)",r"](\1",p["body"] or "")) if t.strip())
     sources=[]
     for s in p.get("sources") or []:
         u=s.get("url","")
