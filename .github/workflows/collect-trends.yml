@@ -31,11 +31,6 @@ jobs:
           else
             echo 'active=false' >> "$GITHUB_OUTPUT"
           fi
-      - name: Check out existing public feed
-        if: steps.window.outputs.active == 'true'
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
       - name: Validate Apify connection and collect up to ten trends
         if: steps.window.outputs.active == 'true'
         env:
@@ -47,7 +42,6 @@ jobs:
         run: |
           python3 - <<'PY'
           import json, os, re, sys
-          from pathlib import Path
           from datetime import datetime, timezone
           from urllib.parse import urlsplit
           from urllib.request import Request, urlopen
@@ -142,9 +136,6 @@ jobs:
           if not ids:
               fail("No recognized video IDs. Inspect the existing dataset in Apify.")
           unique = list(dict.fromkeys(ids))
-          with Path("feed.json").open(encoding="utf-8") as file:
-              published = json.load(file)
-          existing = {str(item.get("id", item.get("slug", ""))) for item in published if isinstance(item, dict)}
           selected = unique[:10]
           # Keep only relevant public video metadata, never raw account or credential fields.
           by_id = {}
@@ -208,19 +199,21 @@ jobs:
               fail("Database verification did not find every selected video.")
           print("Supabase storage verified.")
 
+          new_records = [row for row in records if row["video_id"] not in prior]
+          refreshed = len(records) - len(new_records)
+          new_captioned = sum(bool(row["caption"]) for row in new_records)
           summary = [
-              "### Spool & Ember — collection test",
+              "### Spool & Ember — source collection",
               "",
               "- Task authenticated successfully",
               "- Dataset rows: " + str(len(rows)),
               "- Recognized video records: " + str(len(ids)),
               "- Duplicate records in batch: " + str(len(ids) - len(unique)),
               "- Unique videos considered (max 10): " + str(len(selected)),
-              "- Already in existing feed: " + str(sum(identifier in existing for identifier in selected)),
-              "- New candidate videos: " + str(sum(identifier not in existing for identifier in selected)),
               "- Stored and verified in Supabase: " + str(len(records)),
-              "- New database records: " + str(len(records) - len(prior)),
-              "- Existing database records refreshed: " + str(len(prior)),
+              "- New database records: " + str(len(new_records)),
+              "- New source videos with captions: " + str(new_captioned),
+              "- Existing database records refreshed: " + str(refreshed),
               "- Publication: disabled; no website files changed",
               "- Requested Apify run cost cap: $0.05",
           ]
