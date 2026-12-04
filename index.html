@@ -9,7 +9,10 @@ let posts=[],filter='All';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safeUrl=value=>{try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password?u.href:''}catch{return ''}};
 const fmtDate=value=>new Date(value).toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'});
-const ageDays=p=>Math.floor((Date.now()-Date.parse(p.published_at))/86400000);const inArchive=p=>ageDays(p)>=7&&ageDays(p)<=30;const isLatest=p=>ageDays(p)>=0&&ageDays(p)<7;
+const archiveEnabled=false; // Keep published stories in The Latest until archiving is re-enabled.
+const ageDays=p=>Math.floor((Date.now()-Date.parse(p.published_at))/86400000);
+const inArchive=p=>archiveEnabled&&ageDays(p)>=7&&ageDays(p)<=30;
+const isLatest=p=>ageDays(p)>=0&&(!archiveEnabled||ageDays(p)<7);
 function video(p){for(const s of Array.isArray(p.sources)?p.sources:[]){try{const u=new URL(s.url);if(u.protocol!=='https:'||!['www.tiktok.com','tiktok.com','m.tiktok.com'].includes(u.hostname))continue;const m=u.pathname.match(/\/video\/(\d{10,25})(?:\/|$)/);if(m)return '<div class="video-embed"><iframe loading="lazy" title="Original TikTok video" src="https://www.tiktok.com/player/v1/'+m[1]+'?autoplay=0" allow="fullscreen" allowfullscreen></iframe><a href="'+esc(u.href)+'" target="_blank" rel="noopener noreferrer">Watch on TikTok ↗</a></div>'}catch{}}return ''}
 function displayCategory(p){const c=p.category,t=String(p.headline||'')+' '+String(p.excerpt||'');if(c==='Food')return 'Food & Drink';if(c!=='Culture'&&c!=='Internet Culture')return c||'Internet Culture';if(c==='Internet Culture')return c;if(/\bDakota Johnson\b/i.test(t))return 'Celebrity & Entertainment';if(/\bMessi\b/i.test(t))return 'Sports';if(/\b(?:Glopsicle|metalworking|welding|alphabet of mugs|Callahan)\b/i.test(t))return 'Arts & Creativity';return 'Internet Culture'}
 function visual(p){return '<div class="visual editorial-visual"><span>'+esc(p.category)+'</span><strong>SPOOL <em>&amp;</em> EMBER</strong></div>'}
