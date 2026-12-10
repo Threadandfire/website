@@ -26,7 +26,7 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
         run: |
           today=$(TZ=America/New_York date +%F)
-          if [[ "$EVENT_NAME" != schedule || ( "$today" > 2026-11-27 && "$today" < 2026-12-05 ) ]]; then
+          if [[ "$EVENT_NAME" != schedule || ( "$today" > 2026-12-09 && "$today" < 2026-12-17 ) ]]; then
             echo 'active=true' >> "$GITHUB_OUTPUT"
           else
             echo 'active=false' >> "$GITHUB_OUTPUT"
