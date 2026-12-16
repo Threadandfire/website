@@ -9,8 +9,58 @@ function clear(id){$(id).replaceChildren()}
 function link(url,title){try{const u=new URL(url);if(u.protocol!=='https:')return null;const a=el('a',title||u.hostname);a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';return a}catch{return null}}
 function date(value){const d=new Date(value);return Number.isFinite(+d)?d.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}):''}
 function config(){const url=new URL($('url').value.trim());const key=$('key').value.trim();if(url.protocol!=='https:'||!/^[a-z0-9]+\.supabase\.co$/.test(url.host)||!['','/','/rest/v1','/rest/v1/'].includes(url.pathname)||url.search||url.hash||url.username||url.password||!key.startsWith('sb_publishable_'))throw new Error('Use the Supabase project URL and the sb_publishable_ key.');dbUrl=url.origin;publicKey=key}
-function reset(){token='';refreshToken='';passkeyClient=null;drafts=[];videos=[];current=null;privateChecks='';$('checks').textContent='';for(const id of ['items','metrics','sources'])clear(id);for(const id of ['headline','excerpt','body','password'])$(id).value='';$('notice').textContent='';$('editorMessage').textContent='';show('login')}
-async function req(path,method='GET',payload,auth=true){const headers={apikey:publicKey,Accept:'application/json'};if(auth){if(!token)throw Error('Please sign in again.');headers.Authorization='Bearer '+token}if(payload!==undefined)headers['Content-Type']='application/json';const res=await fetch(dbUrl+path,{method,headers,body:payload===undefined?undefined:JSON.stringify(payload),cache:'no-store',redirect:'error'});if(res.status===401&&auth){reset();$('loginMessage').textContent='Your session expired. Please sign in again.';throw Error('Session expired.')}if(!res.ok)throw Error('Request failed (HTTP '+res.status+'). Check credentials and editor setup.');if(res.status===204)return null;const text=await res.text();return text?JSON.parse(text):null}
+function reset(){authEpoch++;accessUntil=0;rememberedUntil=0;rememberedId='';token='';refreshToken='';passkeyClient=null;drafts=[];videos=[];current=null;privateChecks='';$('checks').textContent='';for(const id of ['items','metrics','sources'])clear(id);for(const id of ['headline','excerpt','body','password'])$(id).value='';$('notice').textContent='';$('editorMessage').textContent='';show('login')}
+const rememberKey='spool-newsroom-session-v1', rememberMs=14*24*60*60*1000;
+let accessUntil=0, rememberedUntil=0, rememberedId='', renewing=null, authEpoch=0;
+const trustedSessionAvailable=()=>location.protocol==='https:'&&location.hostname==='spoolandember.com'&&!!navigator.locks;
+function readRemembered(){
+ if(!trustedSessionAvailable())return null;
+ try{const x=JSON.parse(localStorage.getItem(rememberKey));return x?.origin===dbUrl&&typeof x.id==='string'&&x.id&&typeof x.refresh==='string'&&x.refresh&&Number.isFinite(x.until)&&x.until>Date.now()&&x.until<=Date.now()+rememberMs?x:null}catch{return null}
+}
+function forgetRemembered(){if(trustedSessionAvailable())try{localStorage.removeItem(rememberKey)}catch{}}
+function lockSession(fn){return trustedSessionAvailable()?navigator.locks.request(rememberKey,fn):fn()}
+function storeSession(s){
+ if(!s?.access_token||!s?.refresh_token||!Number.isFinite(s.expires_in)||s.expires_in<=0)throw new Error('Sign-in did not return a usable session.');
+ token=s.access_token;refreshToken=s.refresh_token;accessUntil=Date.now()+s.expires_in*1000;
+}
+function rememberSession(){
+ if(!rememberedUntil||!trustedSessionAvailable())return;
+ try{localStorage.setItem(rememberKey,JSON.stringify({origin:dbUrl,until:rememberedUntil,id:rememberedId,refresh:refreshToken}))}
+ catch{rememberedUntil=0}
+}
+function renewSession(){
+ if(renewing)return renewing;
+ const epoch=authEpoch;
+ renewing=lockSession(async()=>{if(epoch!==authEpoch)throw Error('Session changed.');
+  const saved=rememberedUntil?readRemembered():null;
+  const value=rememberedUntil?(saved?.id===rememberedId?saved.refresh:null):refreshToken;
+  if(!value){if(epoch===authEpoch){reset();$('loginMessage').textContent='Your session expired. Please sign in again.'}throw Error('Session expired.')}
+  const rsp=await fetch(dbUrl+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:publicKey,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:value}),cache:'no-store',redirect:'error'});
+  if(epoch!==authEpoch)throw Error('Session changed.');
+  if([400,401,403].includes(rsp.status)){if(rememberedUntil)forgetRemembered();reset();$('loginMessage').textContent='Your session expired. Please sign in again.';throw Error('Session expired.')}
+  if(!rsp.ok)throw Error('Session renewal is temporarily unavailable. Try again shortly.');
+  const data=await rsp.json();
+  if(epoch!==authEpoch)throw Error('Session changed.');
+  storeSession(data);rememberSession();
+ }).finally(()=>{renewing=null});
+ return renewing;
+}
+async function req(path,method='GET',payload,auth=true){
+ const epoch=authEpoch;
+ const headers={apikey:publicKey,Accept:'application/json'};
+ if(auth){
+  if(!token)throw Error('Please sign in again.');
+  if(accessUntil&&accessUntil<=Date.now()+45000)await renewSession();
+  if(epoch!==authEpoch||!token)throw Error('Session changed.');
+  headers.Authorization='Bearer '+token;
+ }
+ if(payload!==undefined)headers['Content-Type']='application/json';
+ const res=await fetch(dbUrl+path,{method,headers,body:payload===undefined?undefined:JSON.stringify(payload),cache:'no-store',redirect:'error'});
+ if(auth&&epoch!==authEpoch)throw Error('Session changed.');
+ if(auth&&res.status===401){accessUntil=Date.now();throw Error('Session needs renewal. Try again.')}
+ if(!res.ok)throw Error('Request failed (HTTP '+res.status+'). Check credentials and editor setup.');
+ if(res.status===204)return null;const text=await res.text();return text?JSON.parse(text):null;
+}
 async function rpc(name,payload={}){return req('/rest/v1/rpc/'+name,'POST',payload)}
 function query(table,params){return req('/rest/v1/'+table+'?'+new URLSearchParams(params))}
 function splitDraft(body){const content=String(body||'').replace(/^\s*HEADLINE:[^\n]*\n/i,'').replace(/^\s*EXCERPT:[^\n]*\n/i,'').trim();const match=content.match(/(?:^|\n)\s*(?:#{1,6}\s*)?\*{0,2}Editorial checks\*{0,2}\s*:?\s*/i);return match?{body:content.slice(0,match.index).trim(),checks:content.slice(match.index+match[0].length).trim()}:{body:content,checks:''}}
@@ -28,16 +78,37 @@ async function action(value){if(busy||!current||!$('editForm').reportValidity())
 $('url').value='https://zukrfvefqtfuwsoygysx.supabase.co';
 $('key').value='sb_publishable_le9NDP8ZVLCJF42DAWwK0g_wr62CrfB';
 $('connection').hidden=true;
-$('loginForm').addEventListener('submit',async e=>{e.preventDefault();if(busy)return;busy=true;const submit=e.currentTarget.querySelector('button[type=submit]');submit.disabled=true;$('loginMessage').textContent='Signing in…';try{config();const session=await req('/auth/v1/token?grant_type=password','POST',{email:$('email').value.trim(),password:$('password').value},false);$('password').value='';token=session.access_token;refreshToken=session.refresh_token||'';if(!token)throw Error('Sign-in did not return a session.');if(await rpc('newsroom_is_editor')!==true)throw Error('This account is not authorized as an editor.');await load();$('loginMessage').textContent='';show('dashboard')}catch(e){reset();$('loginMessage').textContent=e.message}finally{busy=false;submit.disabled=false}});
-$('logout').addEventListener('click',async()=>{try{if(token)await req('/auth/v1/logout','POST',{})}catch{}finally{reset();$('loginMessage').textContent='Signed out.'}});
+$('rememberEditor').disabled=!trustedSessionAvailable();
+$('loginForm').addEventListener('submit',async e=>{
+ e.preventDefault();if(busy)return;busy=true;const submit=e.currentTarget.querySelector('button[type=submit]');submit.disabled=true;$('loginMessage').textContent='Signing in…';
+ const remember=$('rememberEditor').checked&&trustedSessionAvailable();
+ try{
+  config();
+  const session=await req('/auth/v1/token?grant_type=password','POST',{email:$('email').value.trim(),password:$('password').value},false);$('password').value='';
+  storeSession(session);
+  if(await rpc('newsroom_is_editor')!==true)throw Error('This account is not authorized as an editor.');
+  await load();
+  if(trustedSessionAvailable())await lockSession(()=>{if(remember){rememberedId=crypto.randomUUID();rememberedUntil=Date.now()+rememberMs;rememberSession()}else forgetRemembered()});
+  $('loginMessage').textContent='';show('dashboard')
+ }catch(e){reset();$('loginMessage').textContent=e.message}
+ finally{busy=false;submit.disabled=false}
+});
+$('logout').addEventListener('click',async()=>{
+ if(busy)return;busy=true;
+ try{if(token)await req('/auth/v1/logout?scope=local','POST',{})}catch{}
+ finally{await lockSession(forgetRemembered);reset();$('loginMessage').textContent='Signed out.';busy=false}
+});
+window.addEventListener('storage',e=>{
+ if(e.key===rememberKey&&rememberedUntil&&readRemembered()?.id!==rememberedId){reset();$('loginMessage').textContent='Signed out.'}
+});
 for(const button of document.querySelectorAll('[data-tab]'))button.addEventListener('click',()=>{activeTab=button.dataset.tab;render()});
 for(const button of document.querySelectorAll('[data-action]'))button.addEventListener('click',()=>action(button.dataset.action));
 $('editForm').addEventListener('submit',e=>e.preventDefault());
 $('back').addEventListener('click',()=>{current=null;privateChecks='';$('checks').textContent='';for(const id of ['headline','excerpt','body'])$(id).value='';clear('sources');show('dashboard')});
 $('refresh').addEventListener('click',async()=>{if(busy)return;busy=true;const b=$('refresh');b.disabled=true;b.textContent='Refreshing…';$('notice').textContent='Checking for new drafts and trends…';try{await load();$('notice').textContent='Up to date. '+drafts.filter(pending).length+' awaiting review · '+videos.length+' recent trends.'}catch(e){$('notice').textContent=e.message}finally{busy=false;b.disabled=false;b.textContent='Refresh ↻'}});
 function getPasskeyClient(){if(!passkeysAvailable())throw Error('Passkeys require the secure custom domain and a compatible device.');config();if(!passkeyClient)passkeyClient=window.supabase.createClient(dbUrl,publicKey,{auth:{experimental:{passkey:true},persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});return passkeyClient}
-$('passkeyLogin').addEventListener('click',async()=>{if(busy)return;busy=true;const b=$('passkeyLogin');b.disabled=true;$('loginMessage').textContent='Waiting for your passkey…';try{const client=getPasskeyClient();const {data,error}=await client.auth.signInWithPasskey();if(error)throw Error(error.message);token=data.session?.access_token||'';refreshToken=data.session?.refresh_token||'';if(!token||await rpc('newsroom_is_editor')!==true)throw Error('This account is not authorized as an editor.');await load();$('loginMessage').textContent='';show('dashboard')}catch(e){reset();$('loginMessage').textContent='Passkey sign-in failed: '+e.message+' You can still use your password.'}finally{busy=false;b.disabled=false}});
-$('passkeyRegister').addEventListener('click',async()=>{if(busy||!token)return;busy=true;const button=$('passkeyRegister');button.disabled=true;try{const client=getPasskeyClient();if(!refreshToken)throw Error('Sign out and sign in with your password first.');const session=await client.auth.setSession({access_token:token,refresh_token:refreshToken});if(session.error)throw Error(session.error.message);token=session.data.session?.access_token||token;refreshToken=session.data.session?.refresh_token||refreshToken;const {error}=await client.auth.registerPasskey();if(error)throw Error(error.message);alert('Passkey saved. Next time, choose Sign in with Face ID / passkey.')}catch(e){alert('Passkey setup failed: '+e.message)}finally{busy=false;button.disabled=false}});
+$('passkeyLogin').addEventListener('click',async()=>{if(busy)return;busy=true;const b=$('passkeyLogin');b.disabled=true;$('loginMessage').textContent='Waiting for your passkey…';try{const client=getPasskeyClient();const {data,error}=await client.auth.signInWithPasskey();if(error)throw Error(error.message);storeSession(data.session);if(await rpc('newsroom_is_editor')!==true)throw Error('This account is not authorized as an editor.');await load();$('loginMessage').textContent='';show('dashboard')}catch(e){reset();$('loginMessage').textContent='Passkey sign-in failed: '+e.message+' You can still use your password.'}finally{busy=false;b.disabled=false}});
+$('passkeyRegister').addEventListener('click',async()=>{if(busy||!token)return;busy=true;const button=$('passkeyRegister');button.disabled=true;try{const client=getPasskeyClient();if(!refreshToken)throw Error('Sign out and sign in with your password first.');const session=await client.auth.setSession({access_token:token,refresh_token:refreshToken});if(session.error)throw Error(session.error.message);storeSession(session.data.session);if(rememberedUntil)await lockSession(rememberSession);const {error}=await client.auth.registerPasskey();if(error)throw Error(error.message);alert('Passkey saved. Next time, choose Sign in with Face ID / passkey.')}catch(e){alert('Passkey setup failed: '+e.message)}finally{busy=false;button.disabled=false}});
 
 let analyticsDays=30, analyticsRequest=0;
 async function renderAnalytics(){
@@ -132,3 +203,13 @@ async function renderSocial(){
 }
 
 show('login');
+async function restoreEditor(){
+ if(!trustedSessionAvailable())return;
+ config();const saved=readRemembered();if(!saved)return;
+ busy=true;$('loginMessage').textContent='Restoring this browser’s session…';
+ try{rememberedUntil=saved.until;rememberedId=saved.id;await renewSession();
+  if(await rpc('newsroom_is_editor')!==true){await lockSession(forgetRemembered);throw Error('This account is not authorized as an editor.')}
+  await load();$('loginMessage').textContent='';show('dashboard')
+ }catch(e){reset();$('loginMessage').textContent=e.message}finally{busy=false}
+}
+restoreEditor().catch(()=>{});
