@@ -21,9 +21,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      - name: Public site smoke tests
+        run: |
+          python3 tests/test_public_magazine.py
+          node --check assets/public-site.js
+          node --check assets/magazine.js
       - run: python3 scripts/build_seo.py
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
       - uses: actions/deploy-pages@v4
         id: deploy
+

@@ -1,0 +1,14 @@
+{
+  "categories": ["Internet Culture", "Celebrity & Entertainment", "Technology", "Fashion & Beauty", "Food & Drink", "Lifestyle", "Money & Business", "Sports", "Arts & Creativity", "Society"],
+  "rules": [
+    {"category":"Society","pattern":"\\b(?:CDC|measles|cannabis hyperemesis|parole|court hearing|judge paused|Dan Meuser|political moment|train platform|attack|homeless|safe sleep|school district|memorial|fundraiser|grief a spectator sport|child abuse|earthquake|storm forecast)\\b"},
+    {"category":"Money & Business","pattern":"\\b(?:financial audit|debt payoff|financial roast|Caleb Hammer|car-buying|budget brain|muscle truck|creator economy|business model)\\b"},
+    {"category":"Celebrity & Entertainment","pattern":"\\b(?:Dakota Johnson|Billie Eilish|Vanity Fair|Spider-Man|Hunger Games|Karol G|Jimmy Fallon|Ed O’Neill|Ed O'Neill|Tupac|IShowSpeed|Joe Rogan|Josh Wolf|Cocoa Brown|Derrick Stroup|stand-up|celebrity|Dr\\. Seuss)\\b"},
+    {"category":"Sports","pattern":"\\b(?:Messi|football|rugby|Harlequins|NFL|Joe Burrow|UFC|Demetrious Johnson|Monster Jam|ice-skating|sports)\\b"},
+    {"category":"Technology","pattern":"\\b(?:GTA(?: 6)?|profile banner|technology|artificial intelligence|AI app|software|musical roads|safety tech|NPC)\\b"},
+    {"category":"Fashion & Beauty","pattern":"\\b(?:haircut|barber|fashion transition|fashion|beauty|makeup|sweater|hairstyle|fade|sneaker|shoe brand)\\b"},
+    {"category":"Food & Drink","pattern":"\\b(?:kielbasa|pasta|sourdough|cookies|soup|chocolate|brownie|dinner rolls?|mac and cheese|egg rolls?|salad|fridge full of dinner|food|dessert|Thanksgiving rolls?)\\b"},
+    {"category":"Arts & Creativity","pattern":"\\b(?:Glopsicle|metalworking|welding|alphabet of mugs|Callahan|pottery|ceramic|gingerbread mug|mug|sand sculptor|handmade|painter|painting|karaoke|ASL|Gengar|car-wrap)\\b"},
+    {"category":"Lifestyle","pattern":"\\b(?:travel|rental|mansions?|Cancún|hotel|Vegas|Florida rental|ranch|apartment makeover|deep clean|fish pond|aquarium|holiday|house|homebuild|steel-framing|brand-new homes|shoelace|shoes|sibling|babysitter|parenting|Christmas spirit|elf on the shelf|dining)\\b"}
+  ]
+}
