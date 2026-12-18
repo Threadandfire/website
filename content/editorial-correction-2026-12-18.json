@@ -1,0 +1,22 @@
+{
+  "slug": "trend-7717495219175869726",
+  "expected_sha256": "297b409ef75d0670798ab389065dcf00dca8abd8aa656d1fd38c0fc9a1878a3c",
+  "replacement": {
+    "body": "A [profile tutorial from Lopeztips](https://www.tiktok.com/@lopeztips/video/7717495219175869726) promises a way to change a TikTok profile banner. The appeal is obvious: one small edit and the page feels more like yours. But there is a difference between a customization tutorial and an official feature that every account can use.\n\nTikTok's [2019 account setup guide](https://newsroom.tiktok.com/setting-up-your-account/?lang=en-GB) describes changing your profile photo, adding a biography and connecting other social accounts. It does not establish that the banner shown in the tutorial is universally available. Because the guide predates the trend, its silence is not proof that a new feature does not exist, either.\n\nThere is another documented tool that makes the distinction worth spelling out. TikTok's [bulletin board help page](https://support.tiktok.com/en/using-tiktok/growing-your-audience/bulletin-board) describes a communication channel for eligible creators. Followers can join, creators can choose a picture for the board, and the board can be made visible on a profile. Customizing that board is different from replacing the background of your main profile.\n\nFor someone trying to recreate the look, the useful question is what exactly the tutorial changes: the main profile, a bulletin board, or something else on screen. Compare the menu in the video with the options available in your own app. If those options are missing, the clip alone does not establish why. It is not a reason to install unfamiliar software or hand over account credentials.\n\nThe bigger cultural question is why such a small interface change attracts attention. A profile is a tiny storefront for a creator's personality. The ability to personalize it suggests more control over how a stranger encounters the account, particularly when much of the surrounding interface looks the same for everyone.\n\nCreator tutorials also give features informal names before viewers agree on what those names mean. A video can provide a useful lead, but its vocabulary need not match the platform's documentation. That gap is where confusion grows: two people can follow the same tutorial while thinking they are changing completely different things.\n\nThe lesson is not that TikTok has no banner feature. It is that one tutorial is not enough to establish a universal rollout. The charm of the trend is the desire for creative control; the sensible response is to distinguish a documented setting from a viral promise.",
+    "sources": [
+      {
+        "url": "https://www.tiktok.com/@lopeztips/video/7717495219175869726",
+        "title": "Original TikTok"
+      },
+      {
+        "url": "https://newsroom.tiktok.com/setting-up-your-account/?lang=en-GB",
+        "title": "TikTok Newsroom — Setting up your account (2019)"
+      },
+      {
+        "url": "https://support.tiktok.com/en/using-tiktok/growing-your-audience/bulletin-board",
+        "title": "TikTok Help Center — Bulletin board"
+      }
+    ]
+  },
+  "replacement_sha256": "cd00184b3a95829e0881d16c9bfbf62d16fc920b03b7f3298aef846a8a63c4b6"
+}
