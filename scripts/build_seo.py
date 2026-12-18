@@ -31,6 +31,9 @@ def safe_url(value):
     if not isinstance(value, str): return ""
     try:
         u = urllib.parse.urlsplit(value)
+        # A TikTok help-center search results URL is not a source document.
+        if u.hostname == "support.tiktok.com" and re.fullmatch(r"/[a-zA-Z-]+/search/?", u.path):
+            return ""
         return value if u.scheme == "https" and u.hostname and not u.username and not u.password else ""
     except ValueError:
         return ""

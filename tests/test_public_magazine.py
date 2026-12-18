@@ -13,7 +13,7 @@ class PublicMagazineTest(unittest.TestCase):
         now=datetime.now(timezone.utc)
         titles=["Billie Eilish’s time capsule","TikTok’s latest haircut fixation","Cincinnati’s School District Built a Parking Lot","Caleb Hammer’s Financial Audit","Why musical roads keep going viral","When a Rugby Clip Turns Into a Safety Tech Moment","H Is for… Callahan’s Alphabet Mugs","Christmas Sourdough Clip","The Vegas Rental","A TikTok Status Reversal"]
         categories=["Celebrity & Entertainment","Fashion & Beauty","Society","Money & Business","Technology","Sports","Arts & Creativity","Food & Drink","Lifestyle","Internet Culture"]
-        posts=[dict(slug=f"fixture-{i}",headline=t,excerpt="Context for a reader.",body="An original article with a [source](https://example.org).\n\nA second paragraph.",category="Culture",sources=[{"url":"https://www.tiktok.com/@test/video/1234567890123456789","title":"Original TikTok"},{"url":"https://example.org/research?utm_source=x","title":"Source"},{"url":"https://example.org/research","title":"Research"}],published_at=(now-timedelta(days=i*9)).isoformat()) for i,t in enumerate(titles)]
+        posts=[dict(slug=f"fixture-{i}",headline=t,excerpt="Context for a reader.",body="An original article with a [source](https://example.org).\n\nA second paragraph.",category="Culture",sources=[{"url":"https://www.tiktok.com/@test/video/1234567890123456789","title":"Original TikTok"},{"url":"https://example.org/research?utm_source=x","title":"Source"},{"url":"https://example.org/research","title":"Research"},{"url":"https://support.tiktok.com/en/search?searchTerm=irrelevant","title":"Not evidence"}],published_at=(now-timedelta(days=i*9)).isoformat()) for i,t in enumerate(titles)]
         with tempfile.TemporaryDirectory() as td:
             fixture=pathlib.Path(td)/"fixture.json"; fixture.write_text(json.dumps(posts))
             subprocess.run(["python3","scripts/build_seo.py","--fixture",str(fixture)],check=True)
@@ -31,6 +31,7 @@ class PublicMagazineTest(unittest.TestCase):
             self.assertTrue(any(t=="button" and a.get("data-tiktok-video")=="1234567890123456789" for t,a in doc.tags))
             self.assertFalse(any(t=="iframe" or (t=="script" and "googletagmanager.com" in a.get("src","")) for t,a in doc.tags))
             self.assertEqual(sum(t=="a" and a.get("href")=="https://example.org/research" for t,a in doc.tags),1)
+            self.assertFalse(any(t=="a" and "/en/search?" in a.get("href","") for t,a in doc.tags))
         self.assertEqual(len(ET.parse(root/"sitemap.xml").getroot()),17)
         privacy=(root/"privacy/index.html").read_text()
         self.assertIn("spoolandember@gmail.com",privacy)

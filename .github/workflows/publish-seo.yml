@@ -24,6 +24,7 @@ jobs:
       - name: Public site smoke tests
         run: |
           python3 tests/test_public_magazine.py
+          python3 tests/test_editorial_quality.py
           node --check assets/public-site.js
           node --check assets/magazine.js
       - run: python3 scripts/build_seo.py
