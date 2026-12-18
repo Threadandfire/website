@@ -27,12 +27,6 @@ jobs:
           python3 tests/test_editorial_quality.py
           node --check assets/public-site.js
           node --check assets/magazine.js
-      - name: Apply reviewed one-time article correction
-        if: github.event_name == 'push'
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
-        run: python3 scripts/apply_editorial_correction.py
       - run: python3 scripts/build_seo.py
       - uses: actions/upload-pages-artifact@v3
         with:
