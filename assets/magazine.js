@@ -40,7 +40,7 @@
     if(filter==='All'&&!list.length) list=posts.slice(0,24);
     if(!list.length){app.innerHTML='<div class="wrap">'+intro+'<p class="empty">No stories in this section. <a href="/#archive">Explore the archive.</a></p></div>';return}
     const hero=list[0];
-    app.innerHTML='<div class="wrap">'+intro+'<div class="hero"><a class="hero-copy" href="'+esc(path(hero))+'"><div class="eyebrow">The lead story · '+esc(hero.category)+'</div><h2>'+esc(hero.headline)+'</h2><p class="summary">'+esc(hero.excerpt)+'</p><div class="meta">'+esc(date(hero.published_at))+'</div><span class="cta">Explore the story →</span></a></div>'+section('Worth a closer look',list.slice(1,shown))+(list.length>shown?'<button class="action more" data-more>Show more stories</button>':'')+(filter==='All'?'<a class="archive-link" href="#archive">Browse earlier editions →</a>':'')+'</div>';
+    app.innerHTML='<div class="wrap">'+intro+'<div class="hero"><a class="hero-copy" href="'+esc(path(hero))+'"><div class="eyebrow">The lead story · '+esc(hero.category)+'</div><h2>'+esc(hero.headline)+'</h2><p class="summary">'+esc(hero.excerpt)+'</p><div class="meta">'+esc(date(hero.published_at))+'</div><span class="cta">Explore the story →</span></a></div>'+section('Worth a closer look',list.slice(1,shown))+((list.length>shown||filter==='All')?'<nav class="edition-navigation" aria-label="More stories">'+(list.length>shown?'<button type="button" class="story-load" data-more>Show more stories <span aria-hidden="true">↓</span></button>':'')+(filter==='All'?'<a class="archive-link" href="#archive">Browse earlier editions <span aria-hidden="true">→</span></a>':'')+'</nav>':'')+'</div>';
   }
   function inlineLinks(text){
     text=String(text).replace(/\]\s*\(\s*(https:\/\/)/g,']($1)');

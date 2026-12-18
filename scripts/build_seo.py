@@ -141,7 +141,7 @@ def build(posts):
     categoryhtml="".join(f'<button data-filter="{esc(c)}" aria-pressed="false"{"" if c in categories else " hidden"}>{esc(c)}</button>' for c in RULES["categories"])
     intro='<section class="intro"><div class="eyebrow">Spool &amp; Ember / Digital Edition</div><h1>The internet, examined.</h1><p>Behind every viral moment, there’s a bigger conversation. We follow the stories behind the scroll.</p></section>'
     herohtml=f'<div class="hero"><a class="hero-copy" href="/articles/{esc(hero["slug"])}/"><div class="eyebrow">The lead story · {esc(hero["category"])}</div><h2>{esc(hero["headline"])}</h2><p class="summary">{esc(hero["excerpt"])}</p><div class="meta">{esc(fmt_date(hero["published_at"]))}</div><span class="cta">Explore the story →</span></a></div>'
-    body='<div class="wrap">'+intro+herohtml+'<div class="section-head"><h2>Worth a closer look</h2></div><section class="stories">'+''.join(article_card(p) for p in posts[1:24])+'</section><a class="archive-link" href="/archive/">Browse earlier editions →</a></div>'
+    body='<div class="wrap">'+intro+herohtml+'<div class="section-head"><h2>Worth a closer look</h2></div><section class="stories">'+''.join(article_card(p) for p in posts[1:24])+'</section><nav class="edition-navigation" aria-label="More stories"><a class="archive-link" href="/archive/">Browse earlier editions <span aria-hidden="true">→</span></a></nav></div>'
     metadata=[{k:p[k] for k in ("slug","headline","excerpt","category","published_at")} for p in posts]
     template=pathlib.Path("index.html").read_text()
     for token,value in {"<!--HEADER-->":HEADER,"<!--FOOTER-->":FOOTER,"<!--CATEGORIES-->":categoryhtml,"<!--HOME-->":body,"<!--MAGAZINE_DATA-->":safe_json({"posts":metadata,"rules":RULES})}.items():
