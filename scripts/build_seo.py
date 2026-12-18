@@ -1,6 +1,7 @@
 """Build the public magazine, evergreen archive, policies and crawlable article pages."""
 import argparse
 import html
+import hashlib
 import json
 import pathlib
 import re
@@ -16,6 +17,9 @@ ROOT = pathlib.Path("_site")
 RULES = json.loads(pathlib.Path("content/categories.json").read_text())
 POLICIES = json.loads(pathlib.Path("content/policies.json").read_text())
 esc = lambda x: html.escape(str(x or ""), quote=True)
+def asset_url(name):
+    digest = hashlib.sha256((pathlib.Path("assets")/name).read_bytes()).hexdigest()[:12]
+    return f"/assets/{name}?v={digest}"
 def safe_json(x):
     return json.dumps(x, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
 
@@ -87,7 +91,7 @@ def fetch_posts():
 
 def page_head(title, description, url, extra="", article=False):
     typ="article" if article else "website"
-    return f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b0b0d"><title>{esc(title)} | Spool &amp; Ember</title><meta name="description" content="{esc(description)}"><link rel="canonical" href="{esc(url)}"><meta property="og:type" content="{typ}"><meta property="og:site_name" content="Spool &amp; Ember"><meta property="og:title" content="{esc(title)}"><meta property="og:description" content="{esc(description)}"><meta property="og:url" content="{esc(url)}"><link rel="stylesheet" href="/assets/site.css">{extra}<script defer src="/assets/public-site.js"></script></head><body>'
+    return f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b0b0d"><title>{esc(title)} | Spool &amp; Ember</title><meta name="description" content="{esc(description)}"><link rel="canonical" href="{esc(url)}"><meta property="og:type" content="{typ}"><meta property="og:site_name" content="Spool &amp; Ember"><meta property="og:title" content="{esc(title)}"><meta property="og:description" content="{esc(description)}"><meta property="og:url" content="{esc(url)}"><link rel="stylesheet" href="{asset_url("site.css")}">{extra}<script defer src="{asset_url("public-site.js")}"></script></head><body>'
 
 def write_page(rel, page):
     dest=ROOT/rel/"index.html"
@@ -147,6 +151,8 @@ def build(posts):
     for token,value in {"<!--HEADER-->":HEADER,"<!--FOOTER-->":FOOTER,"<!--CATEGORIES-->":categoryhtml,"<!--HOME-->":body,"<!--MAGAZINE_DATA-->":safe_json({"posts":metadata,"rules":RULES})}.items():
         if template.count(token)!=1: raise ValueError("Missing or duplicate template marker: "+token)
         template=template.replace(token,value)
+    for name in ("site.css","public-site.js","magazine.js"):
+        template=template.replace(f'"/assets/{name}"',f'"{asset_url(name)}"')
     (ROOT/"index.html").write_text(template,encoding="utf-8")
     archiveurl=BASE+"/archive/"; urls.append(archiveurl)
     archivehtml='<div class="wrap"><section class="intro"><div class="eyebrow">Spool &amp; Ember / Digital Edition</div><h1>The archive.</h1><p>Browse every published edition.</p></section>'
